@@ -20,18 +20,24 @@ class WaromApi {
 
   Future<Map<String, List<Person>>> homeFeed() async {
     final data = _map(await _client.get('/api/feed/home'));
+    List<Person> onlyChatters(List<Person> list) =>
+        list.where((p) => p.accountType == 'chatter').toList();
     return {
-      'online': _people(data['online']),
-      'offline': _people(data['offline']),
-      'trending': _people(data['trending']),
+      'online': onlyChatters(_people(data['online'])),
+      'offline': onlyChatters(_people(data['offline'])),
+      'trending': onlyChatters(_people(data['trending'])),
     };
   }
 
-  Future<List<Person>> discover({String? country, String? city}) async {
+  Future<List<Person>> discover({String? country, String? city, String? gender}) async {
     final query = <String, String>{};
     if (country != null && country.isNotEmpty) query['country'] = country;
     if (city != null && city.isNotEmpty) query['city'] = city;
-    return _people(await _client.get('/api/feed/discover', query: query.isEmpty ? null : query));
+    if (gender != null && gender.isNotEmpty) query['gender'] = gender;
+    // Users app: only Chatters, never self (docs dual-sided marketplace).
+    return _people(await _client.get('/api/feed/discover', query: query.isEmpty ? null : query))
+        .where((p) => p.accountType == 'chatter')
+        .toList();
   }
 
   Future<Person> getProfile(String id) async {
@@ -153,11 +159,33 @@ class WaromApi {
     return data is List ? data : const [];
   }
 
-  Future<void> buyCoins(String packageId, {bool simulate = true}) async {
-    await _client.post('/api/wallet/coins/purchase', {
-      'package_id': packageId,
-      'simulate_success': simulate,
-    });
+  Future<Map<String, dynamic>> buyCoins(
+    String packageId, {
+    bool simulate = false,
+    String? callbackUrl,
+  }) async {
+    return _map(
+      await _client.post('/api/wallet/coins/purchase', {
+        'package_id': packageId,
+        'simulate_success': simulate,
+        if (callbackUrl != null) 'callback_url': callbackUrl,
+      }),
+    );
+  }
+
+  Future<Map<String, dynamic>> verifyCoinPurchase(String reference) async {
+    return _map(
+      await _client.post('/api/wallet/coins/verify', {'reference': reference}),
+    );
+  }
+
+  Future<List<dynamic>> lockedPhotosForOwner(String ownerId) async {
+    final data = await _client.get('/api/locked-photos/owner/$ownerId');
+    return data is List ? data : const [];
+  }
+
+  Future<Map<String, dynamic>> unlockLockedPhoto(String photoId) async {
+    return _map(await _client.post('/api/locked-photos/$photoId/unlock'));
   }
 
   Future<void> sendGift({

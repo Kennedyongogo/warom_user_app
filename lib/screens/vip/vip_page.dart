@@ -41,6 +41,14 @@ class _VipPageState extends State<VipPage> {
     }
   }
 
+  String _likesLine(Map me) {
+    final used = (me['likes_used_today'] as num?)?.toInt() ?? 0;
+    final limit = (me['daily_like_limit'] as num?)?.toInt();
+    if (limit == null || limit <= 0) return 'daily like limit applies';
+    final left = (limit - used).clamp(0, limit);
+    return '$left of $limit likes left today';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -81,12 +89,28 @@ class _VipPageState extends State<VipPage> {
                           const SizedBox(height: 4),
                           Text(
                             active
-                                ? '${me['plan_name'] ?? 'Premium'} · expires ${me['expires_at'] ?? 'soon'}'
-                                : 'Unlock badges, boosts, and VIP-only perks.',
+                                ? 'Expires ${me['vip_expires_at'] ?? me['expires_at'] ?? 'soon'}'
+                                : 'Unlimited likes, gender filters, and VIP badges.',
                             style: const TextStyle(color: MtaaniColors.muted),
                           ),
                         ],
                       ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              SoftCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Your perks', style: TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 8),
+                    Text(
+                      active
+                          ? 'Unlimited likes · Exclusive gender filters on Discover'
+                          : 'Free: ${_likesLine(me)} · Gender filters locked',
+                      style: const TextStyle(color: MtaaniColors.muted, height: 1.4),
                     ),
                   ],
                 ),

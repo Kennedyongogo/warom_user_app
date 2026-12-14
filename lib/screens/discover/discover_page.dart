@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../../models/person.dart';
 import '../../services/warom_api.dart';
 import '../../theme.dart';
-import '../../widgets/common.dart';
 import '../../widgets/person_widgets.dart';
 import '../profile/person_profile_page.dart';
+import '../vip/vip_page.dart';
 
 class DiscoverPage extends StatefulWidget {
   const DiscoverPage({super.key});
@@ -17,12 +17,23 @@ class DiscoverPage extends StatefulWidget {
 class _DiscoverPageState extends State<DiscoverPage> {
   final _country = TextEditingController();
   final _city = TextEditingController();
+  String? _gender;
+  bool _isVip = false;
   late Future<List<Person>> _future;
 
   @override
   void initState() {
     super.initState();
     _future = WaromApi.instance.discover();
+    _loadVip();
+  }
+
+  Future<void> _loadVip() async {
+    try {
+      final me = await WaromApi.instance.vipMe();
+      if (!mounted) return;
+      setState(() => _isVip = me['is_vip'] == true);
+    } catch (_) {}
   }
 
   @override
@@ -37,8 +48,86 @@ class _DiscoverPageState extends State<DiscoverPage> {
       _future = WaromApi.instance.discover(
         country: _country.text.trim(),
         city: _city.text.trim(),
+        gender: _isVip ? _gender : null,
       );
     });
+  }
+
+  Future<void> _pickGender() async {
+    if (!_isVip) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('VIP filter'),
+          content: const Text('Gender filters are a VIP perk. Upgrade to filter Chatters by gender.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: FilledButton.styleFrom(backgroundColor: MtaaniColors.coralDeep),
+              child: const Text('Get VIP'),
+            ),
+          ],
+        ),
+      );
+      if (go == true && mounted) {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => const VipPage()));
+        await _loadVip();
+      }
+      return;
+    }
+
+    final picked = await showModalBottomSheet<String?>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(title: Text('Gender filter', style: TextStyle(fontWeight: FontWeight.w800))),
+            ListTile(
+              title: const Text('Any'),
+              trailing: _gender == null ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.pop(ctx, ''),
+            ),
+            ListTile(
+              title: const Text('Women'),
+              trailing: _gender == 'female' ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.pop(ctx, 'female'),
+            ),
+            ListTile(
+              title: const Text('Men'),
+              trailing: _gender == 'male' ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.pop(ctx, 'male'),
+            ),
+            ListTile(
+              title: const Text('Other'),
+              trailing: _gender == 'other' ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.pop(ctx, 'other'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    setState(() => _gender = picked.isEmpty ? null : picked);
+    _search();
+  }
+
+  String get _genderLabel {
+    switch (_gender) {
+      case 'female':
+        return 'Women';
+      case 'male':
+        return 'Men';
+      case 'other':
+        return 'Other';
+      default:
+        return _isVip ? 'Any gender' : 'Gender (VIP)';
+    }
   }
 
   @override
@@ -47,43 +136,62 @@ class _DiscoverPageState extends State<DiscoverPage> {
       children: [
         const ScreenHeader(
           title: 'Discover',
-          subtitle: 'Find Chatters by country and city',
+          subtitle: 'Find Chatters by country, city, and VIP gender filter',
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Row(
+          child: Column(
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _country,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    hintText: 'Country',
-                    prefixIcon: Icon(Icons.public_rounded),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _country,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        hintText: 'Country',
+                        prefixIcon: Icon(Icons.public_rounded),
+                      ),
+                      onSubmitted: (_) => _search(),
+                    ),
                   ),
-                  onSubmitted: (_) => _search(),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  controller: _city,
-                  textInputAction: TextInputAction.search,
-                  decoration: const InputDecoration(
-                    hintText: 'City',
-                    prefixIcon: Icon(Icons.location_city_rounded),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _city,
+                      textInputAction: TextInputAction.search,
+                      decoration: const InputDecoration(
+                        hintText: 'City',
+                        prefixIcon: Icon(Icons.location_city_rounded),
+                      ),
+                      onSubmitted: (_) => _search(),
+                    ),
                   ),
-                  onSubmitted: (_) => _search(),
-                ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    onPressed: _search,
+                    style: IconButton.styleFrom(
+                      backgroundColor: MtaaniColors.coralDeep,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.search_rounded),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                onPressed: _search,
-                style: IconButton.styleFrom(
-                  backgroundColor: MtaaniColors.coralDeep,
-                  foregroundColor: Colors.white,
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ActionChip(
+                  avatar: Icon(
+                    _isVip ? Icons.filter_alt_rounded : Icons.lock_rounded,
+                    size: 18,
+                    color: MtaaniColors.coralDeep,
+                  ),
+                  label: Text(_genderLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  onPressed: _pickGender,
+                  backgroundColor: MtaaniColors.blush,
+                  side: BorderSide.none,
                 ),
-                icon: const Icon(Icons.search_rounded),
               ),
             ],
           ),
@@ -101,18 +209,16 @@ class _DiscoverPageState extends State<DiscoverPage> {
               final people = snap.data ?? const <Person>[];
               if (people.isEmpty) {
                 return const EmptyLike(
-                  icon: Icons.travel_explore_rounded,
-                  title: 'No chatters found',
-                  message: 'Try another country or city, or clear filters to browse Chatters.',
+                  icon: Icons.explore_outlined,
+                  title: 'No matches nearby',
+                  message: 'Try another country or city, or clear VIP gender filters.',
                 );
               }
               return RefreshIndicator(
                 color: MtaaniColors.coralDeep,
                 onRefresh: () async => _search(),
-                child: ListView.separated(
-                  physics: const AlwaysScrollableScrollPhysics(),
+                child: ListView.builder(
                   itemCount: people.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1, indent: 88, color: MtaaniColors.line),
                   itemBuilder: (context, i) {
                     final p = people[i];
                     return PersonTile(
@@ -120,21 +226,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => PersonProfilePage(personId: p.id)),
-                      ),
-                      trailing: IconButton(
-                        tooltip: 'Like',
-                        onPressed: () async {
-                          try {
-                            await WaromApi.instance.swipe(p.id, 'like');
-                            if (context.mounted) {
-                              showSuccessSnack(context, 'Liked ${p.displayName}');
-                            }
-                          } catch (e) {
-                            if (context.mounted) showApiError(context, e);
-                          }
-                        },
-                        icon: const Icon(Icons.favorite_border_rounded, color: MtaaniColors.coralDeep),
-                      ),
+                      ).then((_) => _search()),
                     );
                   },
                 ),

@@ -10,6 +10,7 @@ import '../../widgets/common.dart';
 import '../../widgets/person_widgets.dart';
 import '../chats/conversation_page.dart';
 import '../gifts/gifts_page.dart';
+import 'unlock_photos_sheet.dart';
 
 class PersonProfilePage extends StatefulWidget {
   final String personId;
@@ -235,6 +236,41 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                           spacing: 8,
                           runSpacing: 8,
                           children: [for (final h in hobbies) InterestChip(label: h)],
+                        ),
+                      ],
+                      if (!_isSelf &&
+                          WaromAuth.instance.user?['account_type'] == 'user' &&
+                          person.accountType == 'chatter') ...[
+                        const SizedBox(height: 22),
+                        SoftCard(
+                          onTap: () => showUnlockPhotosSheet(
+                            context,
+                            ownerId: person.id,
+                            ownerName: person.displayName,
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(Icons.lock_rounded, color: MtaaniColors.coralDeep),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Private photos',
+                                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'Spend coins to unlock exclusive pics',
+                                      style: TextStyle(color: MtaaniColors.muted, fontSize: 13),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(Icons.chevron_right_rounded, color: MtaaniColors.muted),
+                            ],
+                          ),
                         ),
                       ],
                     ],

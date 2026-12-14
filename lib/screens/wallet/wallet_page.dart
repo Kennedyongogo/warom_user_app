@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/warom_api.dart';
 import '../../theme.dart';
@@ -15,6 +16,8 @@ class WalletPage extends StatefulWidget {
 
 class _WalletPageState extends State<WalletPage> {
   late Future<_WalletBundle> _future;
+  bool _buying = false;
+  String? _pendingReference;
 
   @override
   void initState() {
@@ -31,15 +34,94 @@ class _WalletPageState extends State<WalletPage> {
 
   void _reload() => setState(() => _future = _load());
 
-  Future<void> _buy(String packageId) async {
+  List _packages(Map<String, dynamic> catalogue) {
+    if (catalogue['coinPackages'] is List) return catalogue['coinPackages'] as List;
+    if (catalogue['coin_packages'] is List) return catalogue['coin_packages'] as List;
+    if (catalogue['packages'] is List) return catalogue['packages'] as List;
+    return const [];
+  }
+
+  Future<void> _buy(String packageId, {required bool paystackConfigured}) async {
+    if (_buying) return;
+    setState(() => _buying = true);
     try {
-      await WaromApi.instance.buyCoins(packageId);
+      final result = await WaromApi.instance.buyCoins(
+        packageId,
+        simulate: !paystackConfigured,
+      );
+
+      if (result['simulated'] == true) {
+        if (mounted) {
+          showSuccessSnack(context, 'Coins added to your wallet');
+          _reload();
+        }
+        return;
+      }
+
+      final url = '${result['authorization_url'] ?? ''}';
+      final reference = '${result['reference'] ?? ''}';
+      if (url.isEmpty || reference.isEmpty) {
+        throw Exception('Payment gateway did not return a checkout URL');
+      }
+
+      final uri = Uri.parse(url);
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) throw Exception('Could not open Paystack checkout');
+
+      if (!mounted) return;
+      setState(() => _pendingReference = reference);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Complete payment'),
+          content: const Text(
+            'Finish paying in the browser, then tap “I’ve paid” so we can credit your coins.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: FilledButton.styleFrom(backgroundColor: MtaaniColors.coralDeep),
+              child: const Text("I've paid"),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed == true) {
+        await WaromApi.instance.verifyCoinPurchase(reference);
+        if (mounted) {
+          showSuccessSnack(context, 'Coins added to your wallet');
+          setState(() => _pendingReference = null);
+          _reload();
+        }
+      }
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _buying = false);
+    }
+  }
+
+  Future<void> _verifyPending() async {
+    final ref = _pendingReference;
+    if (ref == null || ref.isEmpty || _buying) return;
+    setState(() => _buying = true);
+    try {
+      await WaromApi.instance.verifyCoinPurchase(ref);
       if (mounted) {
         showSuccessSnack(context, 'Coins added to your wallet');
+        setState(() => _pendingReference = null);
         _reload();
       }
     } catch (e) {
       if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _buying = false);
     }
   }
 
@@ -53,14 +135,12 @@ class _WalletPageState extends State<WalletPage> {
           if (snap.connectionState != ConnectionState.done) return const LoadingBody();
           if (snap.hasError) return ErrorBody(error: snap.error!, onRetry: _reload);
           final wallet = snap.data!.wallet;
+          final catalogue = snap.data!.catalogue;
           final balance = (wallet['coin_balance'] as num?)?.toInt() ??
               (wallet['balance'] as num?)?.toInt() ??
               0;
-          final packages = (snap.data!.catalogue['coin_packages'] is List)
-              ? snap.data!.catalogue['coin_packages'] as List
-              : (snap.data!.catalogue['packages'] is List)
-                  ? snap.data!.catalogue['packages'] as List
-                  : const [];
+          final packages = _packages(catalogue);
+          final paystackConfigured = catalogue['paystack_configured'] == true;
 
           return RefreshIndicator(
             color: MtaaniColors.coralDeep,
@@ -77,9 +157,41 @@ class _WalletPageState extends State<WalletPage> {
                         NumberFormat.decimalPattern().format(balance),
                         style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800),
                       ),
+                      const SizedBox(height: 8),
+                      Text(
+                        paystackConfigured
+                            ? 'Pay securely with Paystack'
+                            : 'Dev mode: purchases are simulated until Paystack keys are set',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: MtaaniColors.muted, fontSize: 12),
+                      ),
                     ],
                   ),
                 ),
+                if (_pendingReference != null) ...[
+                  const SizedBox(height: 12),
+                  SoftCard(
+                    onTap: _verifyPending,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.sync_rounded, color: MtaaniColors.coralDeep),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Text(
+                            'Payment pending — tap to verify & credit coins',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        if (_buying)
+                          const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 const SectionLabel('Buy coins'),
                 if (packages.isEmpty)
@@ -90,7 +202,12 @@ class _WalletPageState extends State<WalletPage> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: SoftCard(
-                          onTap: () => _buy('${raw['id']}'),
+                          onTap: _buying
+                              ? null
+                              : () => _buy(
+                                    '${raw['id']}',
+                                    paystackConfigured: paystackConfigured,
+                                  ),
                           child: Row(
                             children: [
                               const Icon(Icons.monetization_on_rounded, color: MtaaniColors.gold, size: 32),
@@ -100,17 +217,24 @@ class _WalletPageState extends State<WalletPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      '${raw['coins'] ?? raw['amount'] ?? raw['name'] ?? 'Coins'}',
+                                      '${raw['coins'] ?? raw['amount'] ?? raw['name'] ?? 'Coins'} coins',
                                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                                     ),
                                     Text(
-                                      '${raw['price_label'] ?? raw['price'] ?? ''}',
+                                      _priceLabel(raw),
                                       style: const TextStyle(color: MtaaniColors.muted),
                                     ),
                                   ],
                                 ),
                               ),
-                              const Icon(Icons.chevron_right_rounded, color: MtaaniColors.muted),
+                              if (_buying)
+                                const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              else
+                                const Icon(Icons.chevron_right_rounded, color: MtaaniColors.muted),
                             ],
                           ),
                         ),
@@ -128,7 +252,7 @@ class _WalletPageState extends State<WalletPage> {
                           '${raw['description'] ?? raw['type'] ?? 'Transaction'}',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
-                        subtitle: Text('${raw['created_at'] ?? ''}'),
+                        subtitle: Text('${raw['created_at'] ?? raw['posted_at'] ?? ''}'),
                         trailing: Text(
                           '${raw['amount_coins'] ?? raw['amount'] ?? 0}',
                           style: const TextStyle(fontWeight: FontWeight.w800),
@@ -140,6 +264,15 @@ class _WalletPageState extends State<WalletPage> {
         },
       ),
     );
+  }
+
+  String _priceLabel(Map raw) {
+    final label = raw['price_label'];
+    if (label != null && '$label'.isNotEmpty) return '$label';
+    final amount = raw['price_amount'] ?? raw['price'];
+    final currency = raw['currency'] ?? 'KES';
+    if (amount == null) return '';
+    return '$currency $amount';
   }
 }
 
