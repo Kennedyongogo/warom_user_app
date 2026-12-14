@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_green">#2E7D32</color>
+    <!-- Dusty rose splash + coral icon mark users as the consumer app -->
+    <color name="splash_background">#F5D6CE</color>
+    <color name="ic_launcher_background">#E8364C</color>
 </resources>

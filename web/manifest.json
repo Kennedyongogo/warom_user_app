@@ -1,11 +1,11 @@
 {
-    "name": "edams_mobile",
-    "short_name": "edams_mobile",
+    "name": "Warom users",
+    "short_name": "Warom users",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#E8364C",
+    "theme_color": "#0B1B2B",
+    "description": "Warom users — discover people, chat, and connect.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
