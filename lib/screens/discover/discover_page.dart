@@ -223,6 +223,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                     final p = people[i];
                     return PersonTile(
                       person: p,
+                      subtitle: 'Chatter · ${p.locationLabel}',
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => PersonProfilePage(personId: p.id)),

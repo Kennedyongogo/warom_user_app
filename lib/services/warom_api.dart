@@ -1,5 +1,6 @@
 import '../models/person.dart';
 import '../models/social.dart';
+import 'warom_auth.dart';
 import 'warom_client.dart';
 
 class WaromApi {
@@ -18,14 +19,29 @@ class WaromApi {
   Map<String, dynamic> _map(dynamic data) =>
       data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
 
+  /// Users marketplace feed: Chatters only, never the signed-in User.
+  List<Person> _marketplacePeople(dynamic data) {
+    final myId = WaromAuth.instance.user?['id']?.toString();
+    final myEmail = WaromAuth.instance.user?['email']?.toString().toLowerCase();
+    return _people(data).where((p) {
+      if (p.accountType != 'chatter') return false;
+      if (myId != null && p.id == myId) return false;
+      if (myEmail != null &&
+          myEmail.isNotEmpty &&
+          p.email != null &&
+          p.email!.toLowerCase() == myEmail) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
   Future<Map<String, List<Person>>> homeFeed() async {
     final data = _map(await _client.get('/api/feed/home'));
-    List<Person> onlyChatters(List<Person> list) =>
-        list.where((p) => p.accountType == 'chatter').toList();
     return {
-      'online': onlyChatters(_people(data['online'])),
-      'offline': onlyChatters(_people(data['offline'])),
-      'trending': onlyChatters(_people(data['trending'])),
+      'online': _marketplacePeople(data['online']),
+      'offline': _marketplacePeople(data['offline']),
+      'trending': _marketplacePeople(data['trending']),
     };
   }
 
@@ -34,10 +50,9 @@ class WaromApi {
     if (country != null && country.isNotEmpty) query['country'] = country;
     if (city != null && city.isNotEmpty) query['city'] = city;
     if (gender != null && gender.isNotEmpty) query['gender'] = gender;
-    // Users app: only Chatters, never self (docs dual-sided marketplace).
-    return _people(await _client.get('/api/feed/discover', query: query.isEmpty ? null : query))
-        .where((p) => p.accountType == 'chatter')
-        .toList();
+    return _marketplacePeople(
+      await _client.get('/api/feed/discover', query: query.isEmpty ? null : query),
+    );
   }
 
   Future<Person> getProfile(String id) async {
