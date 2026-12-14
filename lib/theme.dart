@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 abstract final class MtaaniColors {
   static const coral = Color(0xFFFF5A64);
@@ -17,29 +18,46 @@ abstract final class MtaaniColors {
 }
 
 ThemeData buildMtaaniTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: MtaaniColors.coral,
-    primary: MtaaniColors.coralDeep,
-    surface: Colors.white,
-    brightness: Brightness.light,
-  );
-  final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
-  return ThemeData(
+  final base = ThemeData(
     useMaterial3: true,
-    colorScheme: scheme,
+    brightness: Brightness.light,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: MtaaniColors.coral,
+      primary: MtaaniColors.coralDeep,
+      surface: Colors.white,
+      brightness: Brightness.light,
+    ),
+  );
+
+  final textTheme = GoogleFonts.josefinSansTextTheme(base.textTheme).apply(
+    bodyColor: MtaaniColors.ink,
+    displayColor: MtaaniColors.ink,
+  );
+
+  final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+
+  return base.copyWith(
     scaffoldBackgroundColor: MtaaniColors.canvas,
-    appBarTheme: const AppBarTheme(
+    textTheme: textTheme,
+    primaryTextTheme: textTheme,
+    appBarTheme: AppBarTheme(
       backgroundColor: MtaaniColors.canvas,
       foregroundColor: MtaaniColors.ink,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(color: MtaaniColors.ink, fontSize: 20, fontWeight: FontWeight.w700),
+      titleTextStyle: GoogleFonts.josefinSans(
+        color: MtaaniColors.ink,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      hintStyle: GoogleFonts.josefinSans(color: MtaaniColors.muted),
+      labelStyle: GoogleFonts.josefinSans(color: MtaaniColors.muted),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: MtaaniColors.line),
@@ -57,7 +75,11 @@ ThemeData buildMtaaniTheme() {
       backgroundColor: Colors.white,
       selectedColor: MtaaniColors.blush,
       side: const BorderSide(color: MtaaniColors.line),
-      labelStyle: const TextStyle(color: MtaaniColors.ink, fontWeight: FontWeight.w600, fontSize: 13),
+      labelStyle: GoogleFonts.josefinSans(
+        color: MtaaniColors.ink,
+        fontWeight: FontWeight.w600,
+        fontSize: 13,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
     ),
@@ -68,7 +90,11 @@ ThemeData buildMtaaniTheme() {
         elevation: 0,
         minimumSize: const Size(64, 44),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, letterSpacing: -0.1),
+        textStyle: GoogleFonts.josefinSans(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.1,
+        ),
         shape: pill,
       ),
     ),
@@ -80,7 +106,7 @@ ThemeData buildMtaaniTheme() {
         shadowColor: MtaaniColors.coral.withValues(alpha: 0.25),
         minimumSize: const Size(64, 44),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+        textStyle: GoogleFonts.josefinSans(fontSize: 14.5, fontWeight: FontWeight.w700),
         shape: pill,
       ),
     ),
@@ -90,14 +116,14 @@ ThemeData buildMtaaniTheme() {
         side: const BorderSide(color: MtaaniColors.line),
         minimumSize: const Size(64, 44),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+        textStyle: GoogleFonts.josefinSans(fontSize: 14.5, fontWeight: FontWeight.w700),
         shape: pill,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: MtaaniColors.coralDeep,
-        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        textStyle: GoogleFonts.josefinSans(fontSize: 14, fontWeight: FontWeight.w700),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
     ),
@@ -105,8 +131,39 @@ ThemeData buildMtaaniTheme() {
       behavior: SnackBarBehavior.floating,
       elevation: 0,
       backgroundColor: Colors.transparent,
-      contentTextStyle: const TextStyle(color: MtaaniColors.ink, fontWeight: FontWeight.w600),
+      contentTextStyle: GoogleFonts.josefinSans(
+        color: MtaaniColors.ink,
+        fontWeight: FontWeight.w600,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    bottomNavigationBarTheme: BottomNavigationBarThemeData(
+      selectedLabelStyle: GoogleFonts.josefinSans(fontSize: 12, fontWeight: FontWeight.w700),
+      unselectedLabelStyle: GoogleFonts.josefinSans(fontSize: 12, fontWeight: FontWeight.w500),
+    ),
+    listTileTheme: ListTileThemeData(
+      titleTextStyle: GoogleFonts.josefinSans(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: MtaaniColors.ink,
+      ),
+      subtitleTextStyle: GoogleFonts.josefinSans(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: MtaaniColors.muted,
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      titleTextStyle: GoogleFonts.josefinSans(
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        color: MtaaniColors.ink,
+      ),
+      contentTextStyle: GoogleFonts.josefinSans(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: MtaaniColors.ink,
+      ),
     ),
   );
 }
